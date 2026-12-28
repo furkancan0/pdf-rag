@@ -1,0 +1,11 @@
+fastapi
+uvicorn[standard]
+python-multipart
+arq
+sqlalchemy[asyncio]
+asyncpg
+pgvector
+httpx
+docling>=2.30,<3
+transformers
+openpyxl
