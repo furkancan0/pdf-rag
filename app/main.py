@@ -77,15 +77,17 @@ GROUP BY id ORDER BY score DESC LIMIT :top
 PROMPT = "Answer only from the sources and cite them like [1]. If they do not contain the answer, say so. "
 
 REMINDER = ("Answer concisely without repeating yourself. After each sentence that uses a source, add its source number "
-            "Use only the numbers of the SOURCES. "
-            "Copy technical names exactly as the sources write them.")
+            "in square brackets. Use only the numbers of the SOURCES. "
+            "Copy technical names exactly as the sources write them. "
+            "Answer only what was asked, in at most 6 sentences or bullet points. Never repeat a point. "
+            "Stop when the question is answered.")
 ANSWER_OPTIONS = {"num_predict": 700, "repeat_penalty": 1.1, "repeat_last_n": 256}
 
 @app.get("/config")
 async def config(document_id: int):
     f = Path(DATA, f"index-{document_id}.json")
     return {"index": index_config(), "indexed_with": json.loads(f.read_text()) if f.exists() else None,
-            "llm": ANSWER_MODEL, "retriever": "pgvector+fts RRF, no bibliography", "reranker": RERANK_MODEL or "none", "answer_options": ANSWER_OPTIONS,
+            "llm": ANSWER_MODEL, "retriever": "pgvector+fts RRF, no bibliography", "reranker": RERANK_MODEL or "none", "answer_options": ANSWER_OPTIONS, "top_k": Question.model_fields["top_k"].default,
             "prompt_hash": hashlib.sha256((PROMPT + REMINDER).encode()).hexdigest()[:8], "api_code": file_hash("main.py"), "quality_code": file_hash("quality.py")}
 
 @app.post("/documents/{doc_id}/reindex", status_code=202)
@@ -101,7 +103,7 @@ async def reindex(doc_id: int):
 class Question(BaseModel):
     question: str = Field(min_length=1, max_length=2000)
     document_id: int | None = None
-    top_k: int = Field(5, ge=1, le=10)
+    top_k: int = Field(8, ge=1, le=10)
 
 async def retrieve(q: Question):
     vec = (await embed([q.question], "search_query"))[0]
@@ -130,7 +132,7 @@ async def finalize(answer, sources, prompt, b64):
     answer = clean_citations(answer, len(sources))
     if needs_citations(answer):
         retry = clean_citations(await chat(
-            f"{prompt}\n\nAnswer with [n] after each sentence.", b64, ANSWER_OPTIONS, ANSWER_MODEL), len(sources))
+            f"{prompt}\n\nAnswer with [n] after every sentence.", b64, ANSWER_OPTIONS, ANSWER_MODEL), len(sources))
         if re.search(r"\[\d+\]", retry):
             return retry
     return answer
