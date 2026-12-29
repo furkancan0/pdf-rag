@@ -9,6 +9,7 @@ from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 DATA = "/data"
 LLM = os.getenv("LLM_MODEL", "qwen2.5vl:3b")
+ANSWER_MODEL = os.getenv("ANSWER_MODEL") or LLM
 EMBED = os.getenv("EMBED_MODEL", "nomic-embed-text")
 OLLAMA = os.getenv("OLLAMA_BASE_URL", "http://ollama:11434")
 REDIS_URL = os.getenv("REDIS_URL", "redis://redis:6379")
@@ -95,8 +96,8 @@ async def embed(texts: list[str], kind: str = "search_document") -> list:
         out += (await ollama("/api/embed", {"model": EMBED, "input": batch}))["embeddings"]
     return out
 
-async def chat(prompt: str, images: list[str] = [], options: dict = {}) -> str:
-    r = await ollama("/api/chat", {"model": LLM, "stream": False,
+async def chat(prompt: str, images: list[str] = [], options: dict = {}, model: str = LLM) -> str:
+    r = await ollama("/api/chat", {"model": model, "stream": False,
         "options": {"temperature": 0, "seed": 42, "num_ctx": 8192, **options},
         "messages": [{"role": "user", "content": prompt, "images": images}]})
     return r["message"]["content"].strip()

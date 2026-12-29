@@ -6,6 +6,8 @@ x-app: &app
     OLLAMA_BASE_URL: http://ollama:11434
     LLM_MODEL: ${LLM_MODEL:-qwen2.5vl:3b}
     EMBED_MODEL: ${EMBED_MODEL:-nomic-embed-text}
+    ANSWER_MODEL: ${ANSWER_MODEL:-}
+    RERANK_MODEL: ${RERANK_MODEL-cross-encoder/ms-marco-MiniLM-L-6-v2}
     EMBED_DIM: ${EMBED_DIM:-768}
     CHUNK_TOKENS: ${CHUNK_TOKENS:-512}
     TOKENIZER: ${TOKENIZER:-nomic-ai/nomic-embed-text-v1.5}
@@ -64,6 +66,6 @@ services:
   ollama-pull:
     image: ollama/ollama
     environment: {OLLAMA_HOST: "http://ollama:11434"}
-    entrypoint: ["sh", "-c", "ollama pull ${LLM_MODEL:-qwen2.5vl:3b} && ollama pull ${EMBED_MODEL:-nomic-embed-text} && ollama pull ${JUDGE_MODEL:-qwen2.5:7b}"]
+    entrypoint: ["sh", "-c", "ollama pull ${LLM_MODEL:-qwen2.5vl:3b} && ollama pull ${EMBED_MODEL:-nomic-embed-text} && ollama pull ${JUDGE_MODEL:-qwen2.5:7b} && ollama pull ${ANSWER_MODEL:-${LLM_MODEL:-qwen2.5vl:3b}}"]
     depends_on: {ollama: {condition: service_healthy}}
 volumes: {data: {}, hf: {}, pg: {}, redis: {}, ollama: {}, webmodules: {}}

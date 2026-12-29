@@ -92,12 +92,15 @@ def summarize(rows):
         out[f"{key}_total"] = sum(vals)
         out[f"{key}_avg"] = round(sum(vals) / len(vals), 3) if vals else 0
     out["unscored"] = sum(any(str(r[c]).strip() == "" for c in SCORES) for r in rows)
+    out["uncited"] = sum(not re.search(r"\[S?\d+\]", r.get("RAG answer") or "") for r in rows)
+    out["page_hits"] = sum(str(r.get("page_hit")) == "1" for r in rows)
     return out
 
 def report(folder):
     """Write report.md for one run and rebuild history.csv from all runs."""
     meta = json.loads((folder / "config.json").read_text())
     rows = read_csv(folder / "results.csv")
+    write_csv(folder / "results.csv", rows)  # keep the CSV consistent with the report
     now = summarize(rows)
     earlier = sorted((p for p in folder.parent.glob("v*") if int(p.name[1:]) < int(folder.name[1:])
                       and (p / "results.csv").exists()
@@ -114,6 +117,7 @@ def report(folder):
     for k in KEYS:
         delta = f"{now[k + '_total'] - old[k + '_total']:+g} vs {prev.name}" if prev else "first run"
         lines.append(f"| {k} | {now[k + '_total']:g} | {now[k + '_avg']} | {delta} |")
+    lines += ["", f"Answers without citations: {now['uncited']}. Expected page retrieved: {now['page_hits']}/{len(rows)}."]
     if now["unscored"]:
         lines += ["", f"**Incomplete: {now['unscored']} questions were not judged.**"]
     if prev:
