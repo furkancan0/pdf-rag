@@ -86,7 +86,8 @@ async def init_db():
 async def ollama(path: str, payload: dict) -> dict:
     async with httpx.AsyncClient(base_url=OLLAMA, timeout=600) as client:
         r = await client.post(path, json=payload)
-        r.raise_for_status()
+        if r.is_error:  # keep Ollama's own explanation in the logs
+            raise httpx.HTTPStatusError(f"Ollama {r.status_code}: {r.text[:500]}", request=r.request, response=r)
         return r.json()
 
 async def embed(texts: list[str], kind: str = "search_document") -> list:

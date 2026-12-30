@@ -1,0 +1,36 @@
+{
+  "label": "crash-refusal-figure",
+  "time": "2026-12-30T10:28:54+00:00",
+  "judge": "qwen2.5:7b",
+  "questions_sha": "85a99931",
+  "config": {
+    "index": {
+      "embed_model": "nomic-embed-text",
+      "embed_dim": 768,
+      "chunk_tokens": 512,
+      "tokenizer": "nomic-ai/nomic-embed-text-v1.5",
+      "vision_model": "qwen2.5vl:3b",
+      "ingest_code": "c9bb5d42"
+    },
+    "indexed_with": {
+      "embed_model": "nomic-embed-text",
+      "embed_dim": 768,
+      "chunk_tokens": 512,
+      "tokenizer": "nomic-ai/nomic-embed-text-v1.5",
+      "vision_model": "qwen2.5vl:3b",
+      "ingest_code": "c9bb5d42"
+    },
+    "llm": "qwen2.5vl:3b",
+    "retriever": "pgvector+fts RRF, no bibliography",
+    "reranker": "cross-encoder/ms-marco-MiniLM-L-6-v2",
+    "answer_options": {
+      "num_predict": 700,
+      "repeat_penalty": 1.1,
+      "repeat_last_n": 256
+    },
+    "top_k": 8,
+    "prompt_hash": "bb853748",
+    "api_code": "0cf00b3a",
+    "quality_code": "a471c830"
+  }
+}

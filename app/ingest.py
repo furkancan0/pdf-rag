@@ -72,9 +72,12 @@ async def index_document(doc_id: int):
     for n, pic in enumerate(pictures):
         await progress(doc_id, f"describing image {n + 1} of {len(pictures)}", 30 + 50 * n // len(pictures))
         b64 = base64.b64encode(Path(DATA, "images", pic["path"]).read_bytes()).decode()
-        pic["description"] = await chat(
-            "Describe this image for search. State what it shows, visible labels and key values. "
-            f"Do not guess. Caption: {pic['caption'] or 'none'}", [b64])
+        # The caption is added afterwards: given in the prompt, the model tends to just repeat it.
+        seen = await chat(
+            "Describe what is visible in this image. Copy every readable label, heading and number exactly. "
+            "Say which items are grouped together and how boxes or arrows connect. Do not guess.",
+            [b64], {"num_predict": 500, "repeat_penalty": 1.1})
+        pic["description"] = f"{seen}\nCaption: {pic['caption']}" if pic["caption"] else seen
         target = link(chunks, pic)
         if target is None:
             target = {"content": pic["description"], "pages": [pic["page"]], "tables": [], "headings": [], "boxes": [pic["bbox"]] if pic["bbox"] else [], "pos": [pic["pos"]], "images": []}
