@@ -84,9 +84,7 @@ REMINDER = ("Answer concisely without repeating yourself. After each sentence th
             "in square brackets. Use only the numbers of the SOURCES. "
             "Copy technical names exactly as the sources write them. "
             "Answer only what was asked, in at most 6 sentences or bullet points. Never repeat a point. "
-            "Stop when the question is answered. "
-            "If the sources do not state exactly what was asked, reply only: The sources do not contain this information. "
-            "Never guess, and never give a number about a different thing as the answer.")
+            "Stop when the question is answered.")
 ANSWER_OPTIONS = {"num_predict": 700, "repeat_penalty": 1.1, "repeat_last_n": 256}
 
 @app.get("/config")
