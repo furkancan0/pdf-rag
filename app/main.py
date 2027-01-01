@@ -13,6 +13,7 @@ from sqlalchemy import delete, select, text
 from sqlalchemy.dialects.postgresql import insert
 from .core import DATA, LLM, OLLAMA, Conversation, REDIS_URL, file_hash, index_config, Chunk, Document, Image, Session, chat, embed, init_db
 from .core import ANSWER_MODEL
+from .files import write_atomic
 from .quality import figure_number, is_figure, CANDIDATES, RERANK_MODEL, clean_citations, is_bibliography, needs_citations, rerank, reranker, strip_paper_refs
 
 log = logging.getLogger("uvicorn.error")
@@ -49,7 +50,7 @@ async def upload(file: UploadFile):
         await s.execute(insert(Document).values(sha256=sha, filename=file.filename or "upload.pdf")
                         .on_conflict_do_nothing(index_elements=["sha256"]))
         doc = (await s.execute(select(Document).where(Document.sha256 == sha).with_for_update())).scalar_one()
-        Path(DATA, "pdfs", f"{doc.id}.pdf").write_bytes(data)
+        await asyncio.to_thread(write_atomic, Path(DATA, "pdfs", f"{doc.id}.pdf"), data)
         if doc.status == "failed":
             doc.status, doc.error, doc.attempts, doc.stage, doc.progress = "queued", None, 0, "queued", 0
     if doc.status != "indexed":  # a duplicate job id is ignored by ARQ
@@ -96,12 +97,14 @@ async def config(document_id: int):
 
 @app.post("/documents/{doc_id}/reindex", status_code=202)
 async def reindex(doc_id: int):
+    # The row lock is held while enqueueing, so the worker cannot change the status in between.
     async with Session.begin() as s:
-        doc = await s.get(Document, doc_id)
+        doc = await s.get(Document, doc_id, with_for_update=True)
         if not doc:
             raise HTTPException(404, "Not found")
         doc.status, doc.error, doc.attempts, doc.stage, doc.progress = "queued", None, 0, "queued", 0
-    await app.state.queue.enqueue_job("ingest", doc_id, _job_id=f"ingest:{doc_id}")
+        if not await app.state.queue.enqueue_job("ingest", doc_id, _job_id=f"ingest:{doc_id}"):
+            raise HTTPException(409, "This document is already queued or being indexed")  # rolls back
     return view(doc)
 
 class Question(BaseModel):
@@ -128,6 +131,7 @@ async def retrieve(q: Question):
                     break
         images = (await s.scalars(select(Image).where(Image.chunk_id.in_(ids)))).all()
         names = dict((await s.execute(select(Document.id, Document.filename))).all())
+    images = [i for i in images if Path(DATA, "images", i.path).exists()]  # replaced by a re-index just now
     images = sorted(images, key=lambda i: (not (named and i.id == named.id), ids.index(i.chunk_id)))[:4]
     sources = [{
         "ref": n, "chunk_id": i, "document_id": rows[i].document_id, "document": names[rows[i].document_id],

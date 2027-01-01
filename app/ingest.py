@@ -1,4 +1,4 @@
-import asyncio, base64, json, shutil
+import asyncio, base64, io, json
 from functools import lru_cache
 from pathlib import Path
 from docling.chunking import HybridChunker
@@ -9,6 +9,7 @@ from docling_core.transforms.chunker.tokenizer.huggingface import HuggingFaceTok
 from docling_core.types.doc import PictureItem, TableItem
 from sqlalchemy import delete
 from transformers import AutoTokenizer
+from .files import remove_unused, save_by_content
 from .core import CHUNK_TOKENS, DATA, TOKENIZER, index_config, Chunk, Document, Image, Session, chat, embed
 
 @lru_cache
@@ -47,15 +48,16 @@ def parse(doc_id: int):
             "boxes": [box(doc, p) for i in items for p in i.prov],
         })
     folder = Path(DATA, "images", str(doc_id))
-    shutil.rmtree(folder, ignore_errors=True)  # safe to re-run
-    folder.mkdir(parents=True)
+    folder.mkdir(parents=True, exist_ok=True)  # old images stay until the new rows are committed
     pictures = []
-    for n, pic in enumerate(p for p in doc.pictures if isinstance(p, PictureItem)):
+    for pic in (p for p in doc.pictures if isinstance(p, PictureItem)):
         img = pic.get_image(doc)
         if img is None or min(img.size) < 80:  # skip icons and rules
             continue
-        img.save(folder / f"{n}.png")
-        pictures.append({"path": f"{doc_id}/{n}.png", "page": pic.prov[0].page_no if pic.prov else 0,
+        buffer = io.BytesIO()
+        img.save(buffer, format="PNG")
+        name = save_by_content(folder, buffer.getvalue())
+        pictures.append({"path": f"{doc_id}/{name}", "page": pic.prov[0].page_no if pic.prov else 0,
                          "pos": order.get(pic.self_ref, 0), "caption": pic.caption_text(doc), "bbox": box(doc, pic.prov[0]) if pic.prov else None})
     return chunks, pictures
 
@@ -98,4 +100,6 @@ async def index_document(doc_id: int):
             s.add_all(Image(chunk_id=row.id, **{k: p[k] for k in ("path", "description", "page", "bbox")}) for p in c["images"])
         doc = await s.get(Document, doc_id)
         doc.status, doc.error, doc.stage, doc.progress = "indexed", None, "done", 100
+    # committed: nothing references the other files any more
+    remove_unused(Path(DATA, "images", str(doc_id)), {Path(p["path"]).name for p in pictures})
     Path(DATA, f"index-{doc_id}.json").write_text(json.dumps(index_config()))
