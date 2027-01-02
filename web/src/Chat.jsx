@@ -11,6 +11,25 @@ function Text({ text, sources, onSource }) {
   })}</p>;
 }
 
+const STEPS = ["Reading question", "Searching documents", "Writing answer"];
+
+// Shows which step the server is on: finished steps get a check mark.
+function Progress({ stage }) {
+  const current = stage === "Sending" ? 0 : stage === "Searching documents" ? 1 : 2;
+  return <ol className="steps">
+    {STEPS.map((step, i) => <li key={step} className={i < current ? "done" : i === current ? "active" : ""}>
+      {i < current ? "✓" : "○"} {step}
+    </li>)}
+  </ol>;
+}
+
+function CopyButton({ blocks }) {
+  const [copied, setCopied] = useState(false);
+  const copy = () => navigator.clipboard.writeText(blocks.filter(b => b.type === "text").map(b => b.text).join("\n\n"))
+    .then(() => setCopied(true));
+  return <button className="copy" onClick={copy}>{copied ? "Copied" : "Copy"}</button>;
+}
+
 export default function Chat({ initialId, documentId, onSource, onSaved, onFilter }) {
   const [messages, setMessages] = useState([]);
   const [input, setInput] = useState("");
@@ -68,21 +87,23 @@ export default function Chat({ initialId, documentId, onSource, onSaved, onFilte
   return (
     <>
       <div className="messages">
-        {!messages.length && !live && <div className="bot">Ask a question about your documents.</div>}
+        {!messages.length && !live && <div className="bot">Hello! How can I help you today?</div>}
         {messages.map((m, i) => m.role === "user" ? <div key={i} className="user">{m.text}</div>
           : <div key={i} className="bot">{m.error ? <p className="error">{m.error}. Send the question again.</p>
               : <>
               {m.searched && <p className="muted">Searched for: {m.searched}</p>}
               {m.blocks.map((b, j) => block(b, j, m.sources))}
+              <CopyButton blocks={m.blocks} />
             </>}</div>)}
         {live && <div className="bot" aria-live="polite">
-          {live.text ? <Text text={live.text} sources={live.sources} onSource={onSource} /> : <p className="muted">{live.stage}…</p>}
+          <Progress stage={live.stage} />
+          {live.text && <Text text={live.text} sources={live.sources} onSource={onSource} />}
         </div>}
         <div ref={end} />
       </div>
       <form onSubmit={send}>
         <input value={input} onChange={e => setInput(e.target.value)} placeholder="Type your question here" aria-label="Question" />
-        <button disabled={!!live || !input.trim()}>Send</button>
+        <button className="send" aria-label="Send" disabled={!!live || !input.trim()}>↑</button>
       </form>
       {zoom && <div className="lightbox" role="dialog" aria-label="Image" onClick={() => setZoom(null)}>
         <img src={`/api${zoom.url}`} alt={zoom.label || "Related figure"} /><p>{zoom.label}</p><button autoFocus>Close</button>

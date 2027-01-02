@@ -25,16 +25,20 @@ function App() {
   return (
     <div className={`app ${source && tab === "chat" ? "with-panel" : ""}`}>
       <nav>
+        <h2>Menu</h2>
         <button className={tab === "chat" ? "on" : ""} onClick={() => setTab("chat")}>Chat</button>
         <button className={tab === "docs" ? "on" : ""} onClick={() => setTab("docs")}>Documents</button>
-        <button onClick={() => open(null)}>New chat</button>
-        <label>Search in
-          <select value={filter} onChange={e => setFilter(e.target.value)}>
+        <h2>Search in</h2>
+        <label>
+          <select aria-label="Search in" value={filter} onChange={e => setFilter(e.target.value)}>
             <option value="">All documents</option>
             {docs.filter(d => d.status === "indexed").map(d => <option key={d.id} value={d.id}>{d.filename}</option>)}
           </select>
         </label>
+        <h2>Chat history</h2>
+        <button className="new-chat" onClick={() => open(null)}>+ New chat</button>
         <div className="history">
+          {!history.length && <p className="muted">No saved chats yet.</p>}
           {history.map(h => <div key={h.id} className="row">
             <button className={h.id === chat.id ? "on" : ""} onClick={() => { open(h.id); }}>{h.title}</button>
             <button aria-label={`Delete ${h.title}`} onClick={() => remove(h.id)}>×</button>
