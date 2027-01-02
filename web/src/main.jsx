@@ -47,7 +47,8 @@ function App() {
           <Chat key={chat.key} initialId={chat.id} documentId={filter ? Number(filter) : null}
             onSource={setSource} onSaved={id => { setChat(c => ({ ...c, id })); refresh(); }} onFilter={setFilter} />
         </div>
-        {tab === "docs" && <Documents docs={docs} refresh={refresh} />}
+        {tab === "docs" && <Documents docs={docs} refresh={refresh}
+          onDeleted={id => { if (Number(filter) === id) setFilter(""); if (source?.document_id === id) setSource(null); }} />}
       </main>
       {source && tab === "chat" && <SourcePanel key={source.chunk_id} source={source} onClose={() => setSource(null)} />}
     </div>

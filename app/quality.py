@@ -53,11 +53,16 @@ def rerank(question, items, top, scorer=score):
         best[i] = max(s, best.get(i, s))
     return sorted(best, key=best.get, reverse=True)[:top]
 
+NUMBERS = r"(\d+(?:\s*,\s*\d+)*)"
+# "[SOURCE 1]", "[Source [1]]", "[Sources 1, 2]", or the bare label "SOURCE [1]"
+LONG_TAG = re.compile(rf"\[\s*(?i:sources?)\s*\[?{NUMBERS}\]?\s*\]|\bSOURCES?\s*\[{NUMBERS}\]")
+
 def clean_citations(answer, n_sources):
     """[1, 2] becomes [1][2]; numbers that match no source are removed."""
     def fix(m):
         refs = "".join(f"[{x}]" for x in re.findall(r"\d+", m[2]) if 0 < int(x) <= n_sources)
         return m[1] + refs if refs else ""
+    answer = LONG_TAG.sub(lambda m: f"[{m[1] or m[2]}]", answer)
     return re.sub(r"([ \t]?)\[(S?\d+(?:\s*,\s*S?\d+)*)\]", fix, answer)
 
 def needs_citations(answer):

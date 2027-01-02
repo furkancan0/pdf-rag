@@ -1,5 +1,5 @@
 """File handling that stays safe when a database transaction or an indexing run fails."""
-import hashlib, os, uuid
+import hashlib, os, shutil, uuid
 from pathlib import Path
 
 def write_atomic(path: Path, data: bytes) -> None:
@@ -25,3 +25,8 @@ def remove_unused(folder: Path, keep: set[str]) -> None:
     for f in folder.glob("*"):
         if f.is_file() and f.name not in keep:
             f.unlink(missing_ok=True)
+
+def remove_document_files(root: Path, doc_id: int) -> None:
+    (root / "pdfs" / f"{doc_id}.pdf").unlink(missing_ok=True)
+    (root / f"index-{doc_id}.json").unlink(missing_ok=True)
+    shutil.rmtree(root / "images" / str(doc_id), ignore_errors=True)

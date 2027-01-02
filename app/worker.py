@@ -10,11 +10,12 @@ MAX_TRIES = 4
 
 async def set_status(doc_id, **values):
     async with Session.begin() as s:
-        await s.execute(update(Document).where(Document.id == doc_id).values(**values))
+        return (await s.execute(update(Document).where(Document.id == doc_id).values(**values))).rowcount
 
 async def ingest(ctx, doc_id: int):
     attempt = ctx["job_try"]
-    await set_status(doc_id, status="processing", attempts=attempt)
+    if not await set_status(doc_id, status="processing", attempts=attempt):
+        return  # deleted while the job was waiting
     try:
         await asyncio.wait_for(index_document(doc_id), timeout=3500)
     except Exception as e:
