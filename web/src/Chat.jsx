@@ -57,7 +57,10 @@ export default function Chat({ initialId, documentId, onSource, onSaved, onFilte
     return <figure key={i}>
       {b.type === "table"
         ? <div className="table" dangerouslySetInnerHTML={{ __html: DOMPurify.sanitize(b.html, { USE_PROFILES: { html: true }, FORBID_TAGS: ["style", "form", "img"], FORBID_ATTR: ["style"] }) }} />
-        : <button className="thumb" onClick={() => setZoom(b)}><img src={`/api${b.url}`} alt={b.caption} /></button>}
+        : <details open={b.open}>
+            <summary>{b.label || "Related figure"}</summary>
+            <button className="thumb" onClick={() => setZoom(b)}><img loading="lazy" src={`/api${b.url}`} alt={b.label || "Related figure"} /></button>
+          </details>}
       <button className="chip" onClick={() => onSource(src)}>{b.source}</button>
     </figure>;
   };
@@ -68,7 +71,10 @@ export default function Chat({ initialId, documentId, onSource, onSaved, onFilte
         {!messages.length && !live && <div className="bot">Ask a question about your documents.</div>}
         {messages.map((m, i) => m.role === "user" ? <div key={i} className="user">{m.text}</div>
           : <div key={i} className="bot">{m.error ? <p className="error">{m.error}. Send the question again.</p>
-              : m.blocks.map((b, j) => block(b, j, m.sources))}</div>)}
+              : <>
+              {m.searched && <p className="muted">Searched for: {m.searched}</p>}
+              {m.blocks.map((b, j) => block(b, j, m.sources))}
+            </>}</div>)}
         {live && <div className="bot" aria-live="polite">
           {live.text ? <Text text={live.text} sources={live.sources} onSource={onSource} /> : <p className="muted">{live.stage}…</p>}
         </div>}
@@ -79,7 +85,7 @@ export default function Chat({ initialId, documentId, onSource, onSaved, onFilte
         <button disabled={!!live || !input.trim()}>Send</button>
       </form>
       {zoom && <div className="lightbox" role="dialog" aria-label="Image" onClick={() => setZoom(null)}>
-        <img src={`/api${zoom.url}`} alt={zoom.caption} /><p>{zoom.caption}</p><button autoFocus>Close</button>
+        <img src={`/api${zoom.url}`} alt={zoom.label || "Related figure"} /><p>{zoom.label}</p><button autoFocus>Close</button>
       </div>}
     </>
   );
